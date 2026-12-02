@@ -27,6 +27,15 @@ public sealed class WidgetHost : Window
     /// <summary>The host was chosen in Alt+Tab or on the taskbar.</summary>
     public event Action? Summoned;
 
+    /// <summary>Closing it from the taskbar, Alt+Tab or Alt+F4 would close every widget it owns, so that only
+    /// brings the widgets up. Quitting the app still closes it (a closing app ignores the cancel).</summary>
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        e.Cancel = true;
+        Summoned?.Invoke();
+    }
+
     public WidgetHost()
     {
         Title = Lang.Tr("额度环", "Quota Rings");

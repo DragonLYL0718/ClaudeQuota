@@ -133,7 +133,7 @@ public sealed class AppController : IDisposable
     {
         tray = new TrayIcon(model, this);
         // Choosing Quota Rings in Alt+Tab or on the taskbar shows every widget at the front.
-        Host.Summoned += () => Application.Current.Dispatcher.BeginInvoke(ShowWidgets);
+        Host.Summoned += () => Application.Current.Dispatcher.BeginInvoke(() => { if (!quitting) ShowWidgets(); });
         Host.Show();
         // The first start places one medium widget. Each account shows in one widget only.
         var (configs, hidden) = WidgetLayout.Normalize(model.Widgets ?? [new WidgetConfig { Size = WidgetSize.Medium }],
