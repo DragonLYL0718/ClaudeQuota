@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/icon.png" width="128" alt="Quota Rings icon">
+  <img src="../docs/icon.png" width="128" alt="Quota Rings icon">
 </p>
 
 <h1 align="center">Quota Rings</h1>
@@ -7,11 +7,11 @@
 <p align="center">A macOS desktop widget that shows the usage limits of your Claude and ChatGPT accounts as rings. Chinese name: 额度环.</p>
 
 <p align="center">
-  <img src="docs/widget-large.png" width="344" alt="Large widget with four accounts">
+  <img src="../docs/macos/widget-large.png" width="344" alt="Large widget with four accounts">
 </p>
 <p align="center">
-  <img src="docs/widget-medium.png" width="344" alt="Medium widget with two accounts in dark mode">
-  <img src="docs/widget-small.png" width="164" alt="Small widget with one account">
+  <img src="../docs/macos/widget-medium.png" width="344" alt="Medium widget with two accounts in dark mode">
+  <img src="../docs/macos/widget-small.png" width="164" alt="Small widget with one account">
 </p>
 
 ## Features

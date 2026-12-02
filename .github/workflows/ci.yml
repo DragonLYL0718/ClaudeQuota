@@ -11,6 +11,9 @@ jobs:
   macos:
     runs-on: macos-15
     timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: macos
     steps:
       - uses: actions/checkout@v7
       - name: Install XcodeGen
