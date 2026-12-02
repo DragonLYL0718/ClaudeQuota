@@ -159,6 +159,7 @@ public sealed class WidgetWindow : Window
     /// docked one opens beside its ball and stays open as a window until it is dragged back to an edge.</summary>
     public void Reveal(bool pinOnTop = false)
     {
+        Note($"reveal (pinOnTop={pinOnTop}) docked={config.Docked}  by {Journal.Callers()}");
         if (pinOnTop && !config.Topmost) Save(config with { Topmost = true });
         if (config.Docked)
         {
@@ -195,8 +196,14 @@ public sealed class WidgetWindow : Window
         if (focused is null) SyncBallSize(force: true);
     }
 
+    private void Note(string message) => Journal.Log(config.Id, message);
+
+    private static string Px(Native.PointPx p) => $"({p.X},{p.Y})";
+
     private void Apply(WidgetConfig next)
     {
+        if (config is not null && next.Docked != config.Docked)
+            Journal.Log(next.Id, $"docked {config.Docked} -> {next.Docked}  by {Journal.Callers()}");
         config = next;
         // No longer docked: its ball goes, so it cannot be left behind on the edge.
         if (!config.Docked && !dragging && ball is { IsVisible: true } leftover)
@@ -273,6 +280,7 @@ public sealed class WidgetWindow : Window
     /// centred on the ball. It stays a window until it is dragged back to an edge.</summary>
     private void ExpandToWindow()
     {
+        Note($"ball clicked: cursor {Px(Native.Cursor())} docked={config.Docked} open={open} visible={IsVisible} dragging={dragging}");
         if (!config.Docked || dragging) return;
         if (!(open && IsVisible))
         {
@@ -294,6 +302,7 @@ public sealed class WidgetWindow : Window
     private void StartBallDrag()
     {
         if (dragging) return;
+        Note($"ball drag start: cursor {Px(Native.Cursor())} open={open}");
         dragging = true;
         watch.Stop();
         open = false;
@@ -319,6 +328,7 @@ public sealed class WidgetWindow : Window
             dragging = false;
             windowGrip = null;
             preview?.Hide();
+            Note($"window drop: cursor {Px(cursor)} window {Native.Rect(this)} mergeTarget={(mergeTarget is null ? "none" : mergeTarget.Id.ToString()[..4])}");
             if (TakeMergeTarget() is { } windowTarget)
             {
                 controller.Merge(this, windowTarget);
@@ -339,6 +349,7 @@ public sealed class WidgetWindow : Window
         drag.Stop();
         dragging = false;
         preview?.Hide();
+        Note($"ball drop: cursor {Px(cursor)} nearEdge={near?.ToString() ?? "none"} mergeTarget={(mergeTarget is null ? "none" : mergeTarget.Id.ToString()[..4])}");
         if (TakeMergeTarget() is { } into)
         {
             controller.Merge(this, into);
@@ -426,6 +437,7 @@ public sealed class WidgetWindow : Window
         var py = y ?? primary.Top + primary.Height / 3;
         var b = EnsureBall();
         var (area, along, cx, cy) = DockSpot(edge, px, py, b.RadiusPx);
+        Note($"dock {edge} at ({cx},{cy}) cursor {Px(Native.Cursor())}  by {Journal.Callers()}");
         open = false;
         Hide();
         Save(config with { Docked = true, DockEdge = edge, DockX = cx, DockY = cy });
@@ -439,6 +451,7 @@ public sealed class WidgetWindow : Window
     /// <summary>Back to a window, centred on a pixel point and kept on its monitor.</summary>
     private void Undock(int x, int y)
     {
+        Note($"undock to window centred at ({x},{y})  by {Journal.Callers()}");
         watch.Stop();
         open = false;
         ball?.Hide();
@@ -475,6 +488,7 @@ public sealed class WidgetWindow : Window
         if (!config.Docked || ball is null || dragging) return;
         if (!open)
         {
+            Note($"open beside ball  by {Journal.Callers()}");
             open = true;
             if (!IsVisible)
             {
@@ -517,7 +531,11 @@ public sealed class WidgetWindow : Window
         if (!open)
         {
             if (waitForLeave) waitForLeave = overBall;
-            else if (overBall && !Native.LeftButtonDown && !menu.IsOpen) Open();
+            else if (overBall && !Native.LeftButtonDown && !menu.IsOpen)
+            {
+                Note($"hover open: cursor {Px(Native.Cursor())} over ball {ball.BallRect()}");
+                Open();
+            }
         }
         else if (menu.IsOpen || overBall || Native.CursorOver(card, 4))
         {
@@ -528,6 +546,7 @@ public sealed class WidgetWindow : Window
             outsideSince ??= DateTime.UtcNow;
             if (DateTime.UtcNow - outsideSince >= CloseDelay)
             {
+                Note($"hover close: cursor {Px(Native.Cursor())} left");
                 open = false;
                 Hide();
             }
@@ -824,6 +843,7 @@ public sealed class WidgetWindow : Window
         var cursor = Native.Cursor();
         var rect = Native.Rect(this);
         windowGrip = (cursor.X - rect.Left, cursor.Y - rect.Top);
+        Note($"window drag start: cursor {Px(cursor)} window {rect} docked={config.Docked} open={open} snap={config.Snap}");
         dragging = true;
         drag.Start();
     }
@@ -843,7 +863,9 @@ public sealed class WidgetWindow : Window
     /// anywhere else it stays a window where it was dropped.</summary>
     private void DroppedInBallMode()
     {
-        if (WindowDockEdge() is { } target)
+        var dockTarget = WindowDockEdge();
+        Note($"dropped in ball mode: window {Native.Rect(this)} dock edge={(dockTarget is { } t ? $"{t.Edge} at ({t.X},{t.Y})" : "none (not close enough to an outer edge)")}");
+        if (dockTarget is { } target)
         {
             Dock(target.Edge, target.X, target.Y);
             return;

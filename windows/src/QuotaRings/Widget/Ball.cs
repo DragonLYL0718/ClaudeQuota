@@ -17,7 +17,7 @@ namespace QuotaRings.Widget;
 internal static class Native
 {
     [StructLayout(LayoutKind.Sequential)] public struct PointPx { public int X, Y; }
-    [StructLayout(LayoutKind.Sequential)] public struct RectPx { public int Left, Top, Right, Bottom; public int Width => Right - Left; public int Height => Bottom - Top; }
+    [StructLayout(LayoutKind.Sequential)] public struct RectPx { public int Left, Top, Right, Bottom; public int Width => Right - Left; public int Height => Bottom - Top; public override string ToString() => $"[{Left},{Top} {Width}x{Height}]"; }
 
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out PointPx point);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out RectPx rect);

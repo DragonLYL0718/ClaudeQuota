@@ -135,6 +135,8 @@ public sealed class AppController : IDisposable
         // Choosing Quota Rings in Alt+Tab or on the taskbar shows every widget at the front.
         Host.Summoned += () => Application.Current.Dispatcher.BeginInvoke(() => { if (!quitting) ShowWidgets(); });
         Host.Show();
+        Journal.Log(null, $"started, {System.Windows.Forms.Screen.AllScreens.Length} screens: " + string.Join(" ",
+            System.Windows.Forms.Screen.AllScreens.Select(sc => $"{sc.Bounds.X},{sc.Bounds.Y} {sc.Bounds.Width}x{sc.Bounds.Height}")));
         // The first start places one medium widget. Each account shows in one widget only.
         var (configs, hidden) = WidgetLayout.Normalize(model.Widgets ?? [new WidgetConfig { Size = WidgetSize.Medium }],
                                                       AccountIds, model.HiddenAccounts);
@@ -254,6 +256,7 @@ public sealed class AppController : IDisposable
         window.Closed += (_, _) =>
         {
             if (quitting || !widgets.Remove(window)) return;
+            Journal.Log(window.Id, "window closed from outside the app (e.g. Alt+F4)");
             model.SetLayout(widgets.Select(w => w.Config).ToList(), model.HiddenAccounts.Union(window.Config.Accounts).ToList());
         };
         widgets.Add(window);
@@ -314,6 +317,7 @@ public sealed class AppController : IDisposable
     /// and the dragged one melts away.</summary>
     public void Merge(WidgetWindow source, WidgetWindow target)
     {
+        Journal.Log(source.Id, $"merge into {target.Id.ToString()[..4]}");
         if (source == target) return;
         target.MergeIn(source.Config.Accounts);
         source.VanishThen(() => CloseWidget(source, hide: false));
@@ -336,6 +340,7 @@ public sealed class AppController : IDisposable
 
     private void CloseWidget(WidgetWindow window, bool hide)
     {
+        Journal.Log(window.Id, $"close widget (hide its AIs: {hide})  by {Journal.Callers()}");
         var hidden = hide ? model.HiddenAccounts.Union(window.Config.Accounts).ToList() : model.HiddenAccounts.ToList();
         widgets.Remove(window);
         window.Close();
@@ -345,6 +350,7 @@ public sealed class AppController : IDisposable
     /// <summary>Every widget comes to the front and stays always on top.</summary>
     public void ShowWidgets()
     {
+        Journal.Log(null, $"show widgets ({widgets.Count} open, {model.HiddenAccounts.Count} hidden AIs)  by {Journal.Callers()}");
         if (widgets.Count == 0)
         {
             if (model.HiddenAccounts.Count > 0) ShowHidden(model.HiddenAccounts.ToList());
