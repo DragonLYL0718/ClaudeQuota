@@ -7,8 +7,8 @@ using Drawing = System.Drawing;
 namespace QuotaRings.Widget;
 
 /// <summary>The owner of every widget window. Owned windows don't get Alt+Tab entries of their own, so all
-/// widgets share this window's one entry and taskbar button (Windows lists only windows with a taskbar
-/// button in Alt+Tab). Choosing it brings every widget to the front, like Show Widgets; switching away lets
+/// widgets share this window's one entry. Its taskbar button is taken off again once it is shown, so the
+/// taskbar doesn't mark the app as an open window. Choosing it brings every widget to the front, like Show Widgets; switching away lets
 /// the ones that aren't always on top sink back, while the always-on-top ones and the balls stay on top.
 /// It stands beyond every screen, where nobody sees it, and gives Windows its own thumbnail: a normal-sized
 /// light blue card with the app icon, so its Alt+Tab entry matches the others. (WPF draws nothing for a
@@ -24,7 +24,61 @@ public sealed class WidgetHost : Window
     [DllImport("dwmapi.dll")] private static extern int DwmSetIconicLivePreviewBitmap(IntPtr window, IntPtr bitmap, IntPtr offset, int flags);
     [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr handle);
 
-    /// <summary>The host was chosen in Alt+Tab or on the taskbar.</summary>
+    [ComImport, Guid("56FDF342-FD6D-11d0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ITaskbarList
+    {
+        void HrInit();
+        void AddTab(IntPtr window);
+        void DeleteTab(IntPtr window);
+        void ActivateTab(IntPtr window);
+        void SetActiveAlt(IntPtr window);
+    }
+    [ComImport, Guid("56FDF344-FD6D-11d0-958A-006097C9A090")] private class TaskbarList;
+
+    /// <summary>Sent to every top-level window when Explorer (and with it the taskbar) restarts.</summary>
+    private static readonly int WmTaskbarCreated = RegisterWindowMessage("TaskbarCreated");
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int RegisterWindowMessage(string name);
+
+    /// <summary>Takes the window's button off the taskbar, so a pinned Quota Rings doesn't look like an open
+    /// window. Its Alt+Tab entry stays: Alt+Tab lists the window by its style, not by the button.</summary>
+    private void RemoveTaskbarButton()
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero) return;
+        try
+        {
+            var list = (ITaskbarList)new TaskbarList();
+            list.HrInit();
+            list.DeleteTab(handle);
+            Marshal.ReleaseComObject(list);
+        }
+        catch (COMException) { }
+    }
+
+    private const int WmActivate = 0x0006, GaRoot = 2, VkMenu = 0x12;
+    [StructLayout(LayoutKind.Sequential)] private struct Point { public int X, Y; }
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, int flags);
+    [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out Point point);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int max);
+
+    /// <summary>The taskbars, their thumbnails and overflow, Alt+Tab and Task View.</summary>
+    private static readonly HashSet<string> ShellWindows =
+    [
+        "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "TaskListThumbnailWnd", "TopLevelWindowForOverflowXamlIsland",
+        "XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "ForegroundStaging",
+    ];
+
+    private static string ClassOf(IntPtr window)
+    {
+        if (window == IntPtr.Zero) return "";
+        var name = new System.Text.StringBuilder(256);
+        return GetClassName(window, name, name.Capacity) > 0 ? name.ToString() : "";
+    }
+
+    /// <summary>The host was chosen in Alt+Tab, Task View or on the taskbar (not merely given the focus by
+    /// Windows).</summary>
     public event Action? Summoned;
 
     /// <summary>Closing it from the taskbar, Alt+Tab or Alt+F4 would close every widget it owns, so that only
@@ -58,7 +112,7 @@ public sealed class WidgetHost : Window
             DwmSetWindowAttribute(handle, DwmwaHasIconicBitmap, ref on, sizeof(int));
             HwndSource.FromHwnd(handle)?.AddHook(OnMessage);
         };
-        Activated += (_, _) => Summoned?.Invoke();
+        Loaded += (_, _) => Dispatcher.BeginInvoke(RemoveTaskbarButton, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         // Minimizing an owner hides every window it owns; the widgets must never go with it.
         StateChanged += (_, _) =>
         {
@@ -69,7 +123,23 @@ public sealed class WidgetHost : Window
     /// <summary>Windows asks for the thumbnail (Alt+Tab, taskbar) and the full-size preview as needed.</summary>
     private IntPtr OnMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (message == WmDwmSendIconicThumbnail)
+        if (message == WmTaskbarCreated)
+            Dispatcher.BeginInvoke(RemoveTaskbarButton, System.Windows.Threading.DispatcherPriority.Background);
+        else if (message == WmActivate &&(wParam.ToInt64() & 0xFFFF) != 0)
+        {
+            // Windows also hands the focus to this window by itself, e.g. when another window closes or
+            // minimizes and this one is next in line. Only a choice made in Alt+Tab, Task View or on the taskbar
+            // brings the widgets up; otherwise a docked ball would open into a window out of nowhere.
+            var before = ClassOf(GetAncestor(lParam, GaRoot));
+            GetCursorPos(out var cursor);
+            var under = ClassOf(GetAncestor(WindowFromPoint(cursor), GaRoot));
+            var alt = (GetAsyncKeyState(VkMenu) & 0x8000) != 0;
+            var chosen = alt || ShellWindows.Contains(before) || ShellWindows.Contains(under);
+            Journal.Log(null, $"host activated: previous '{before}', under cursor '{under}', alt={alt} -> "
+                + (chosen ? "chosen by the user, show widgets" : "handed over by Windows, ignored"));
+            if (chosen) Summoned?.Invoke();
+        }
+        else if (message == WmDwmSendIconicThumbnail)
         {
             // The largest size allowed: width in the high word, height in the low word.
             var maxWidth = (int)((lParam.ToInt64() >> 16) & 0xFFFF);
