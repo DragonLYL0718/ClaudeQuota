@@ -13,6 +13,12 @@
   <img src="../docs/windows/widget-medium.png" width="364" alt="Medium widget with two accounts in dark mode">
   <img src="../docs/windows/widget-small.png" width="170" alt="Small widget with one account">
 </p>
+<p align="center">
+  <img src="../docs/windows/ball-half-light.png" width="28" alt="Light ball docked at the right screen edge as a half circle">
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="../docs/windows/ball-half-dark.png" width="28" alt="Dark ball docked at the right screen edge as a half circle">
+</p>
+<p align="center"><sub>Docked at a screen edge as a ball, light and dark</sub></p>
 
 ## Features
 

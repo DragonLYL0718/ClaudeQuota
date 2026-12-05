@@ -45,7 +45,7 @@ public static class Previews
                 view.Update(palette, rings);
                 var canvas = new Canvas { Width = half ? BallWindow.Diameter / 2 : BallWindow.Diameter, Height = BallWindow.Diameter, ClipToBounds = true };
                 canvas.Children.Add(view);
-                var holder = new Border { Width = 70, Height = 70, Background = dark ? Brushes.DimGray : Brushes.LightGray, Child = canvas, UseLayoutRounding = true };
+                var holder = new Border { Width = 70, Height = 70, Background = Brushes.Transparent, Child = canvas, UseLayoutRounding = true };
                 Save(holder, Path.Combine(folder, $"Ball-{count}-{(half ? "half" : "whole")}-{(dark ? "dark" : "light")}.png"));
             }
         }
@@ -76,7 +76,7 @@ public static class Previews
                 view.Update(palette, rings);
                 var canvas = new Canvas { Width = half ? BallWindow.Diameter / 2 : BallWindow.Diameter, Height = BallWindow.Diameter, ClipToBounds = true };
                 canvas.Children.Add(view);
-                Save(new Border { Width = 70, Height = 70, Background = dark ? Brushes.DimGray : Brushes.LightGray, Child = canvas },
+                Save(new Border { Width = 70, Height = 70, Background = Brushes.Transparent, Child = canvas },
                      Path.Combine(folder, $"BallSingle-{(half ? "half" : "whole")}-{(dark ? "dark" : "light")}.png"));
             }
         }
